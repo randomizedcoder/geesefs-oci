@@ -26,6 +26,30 @@ All images are built on a scratch base with
 `dockerTools.streamLayeredImage`, so they carry only their Nix dependency
 closure and layer-dedupe across variants.
 
+## Viewing / loading a built image
+
+`nix build .#oci-geesefs` produces a `result` symlink, but — because these use
+`streamLayeredImage` — **`result` is an executable script, not a directory or a
+tarball.** Running it *streams* the image tar to stdout; nothing large is stored
+on disk. So don't `ls result/` (it isn't a directory) — run it and pipe it:
+
+```sh
+# Load it into Docker (the usual path):
+./result | docker load
+docker images | grep geesefs             # geesefs-min:latest now shows up
+
+# Inspect metadata / layers / size without Docker:
+./result | skopeo inspect docker-archive:/dev/stdin
+
+# Materialize a real tarball if you want a file to poke at:
+./result > geesefs.tar
+tar -tf geesefs.tar | head               # list the manifest + layer tars
+
+# Browse the image filesystem after loading (the min image has no `ls`;
+# use the standard image to look around):
+docker run --rm --entrypoint /bin/ls geesefs:latest /bin
+```
+
 ## Dev shell
 
 ```sh
